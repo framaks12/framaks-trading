@@ -1,0 +1,21 @@
+[Unit]
+Description=Framaks Trading Platform (trading.framaks.online)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=framaks
+WorkingDirectory=/opt/framaks-trading
+EnvironmentFile=/opt/framaks-trading/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node app.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=framaks-trading
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+# Namecheap cPanel Apache/LiteSpeed .htaccess helper for trading.framaks.online
+# NOTE: When using cPanel "Setup Node.js App", cPanel automatically appends its
+# DO NOT REMOVE PASSENGER CONFIGURATION BLOCK to .htaccess — keep that block intact
+# and place the HTTPS redirect rules below above it.
+
+RewriteEngine On
+
+# Force HTTPS on trading.framaks.online
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
