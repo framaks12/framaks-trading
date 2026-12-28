@@ -1,54 +1,31 @@
-/**
- * Framaks Trading — Production Startup Entry Point (Namecheap cPanel Passenger / PM2 / Node.js)
- *
- * In Namecheap cPanel -> "Setup Node.js App":
- *   - Node.js version: 20.x or 22.x
- *   - Application mode: Production
- *   - Application startup file: app.js
- *
- * Make sure you have run `npm run build` (which produces `.next/` and `dist/server.cjs`)
- * before starting `app.js`.
- */
-const fs = require("fs");
-const path = require("path");
+'use strict';
 
-// Load .env cleanly on both Node 20 and Node 22 without external dotenv dependency
-const envPath = path.join(__dirname, ".env");
-if (fs.existsSync(envPath)) {
-  if (typeof process.loadEnvFile === "function") {
-    process.loadEnvFile(envPath);
-  } else {
-    const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
-      if (!line || line.startsWith("#")) continue;
-      const eq = line.indexOf("=");
-      if (eq === -1) continue;
-      const key = line.slice(0, eq).trim();
-      let val = line.slice(eq + 1).trim();
-      if (
-        (val.startsWith('"') && val.endsWith('"')) ||
-        (val.startsWith("'") && val.endsWith("'"))
-      ) {
-        val = val.slice(1, -1);
-      }
-      if (!(key in process.env)) {
-        process.env[key] = val;
-      }
-    }
-  }
+require('dotenv').config({ quiet: true });
+
+const { createApp } = require('./src/create-app');
+const { logEvent } = require('./src/security');
+
+const runtime = createApp();
+const PORT = process.env.PORT || 3000;
+
+const server = runtime.app.listen(PORT, () => {
+    console.log(`FRAMAKS TRADING listening on port ${PORT}`);
+    runtime.recoverOnBoot().catch(err => {
+        logEvent('warn', 'app.startup_recovery_error', { message: err.message });
+    });
+});
+
+let shuttingDown = false;
+async function gracefulShutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logEvent('info', 'app.shutdown_initiated', { signal });
+    server.close(async () => {
+        await runtime.shutdown();
+        process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
 }
 
-if (!process.env.NODE_ENV) {
-  process.env.NODE_ENV = "production";
-}
-
-const serverBundle = path.join(__dirname, "dist", "server.cjs");
-if (!fs.existsSync(serverBundle)) {
-  console.error(
-    "[Framaks Trading] Missing dist/server.cjs. Run `npm run build` before starting app.js."
-  );
-  process.exit(1);
-}
-
-require(serverBundle);
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
